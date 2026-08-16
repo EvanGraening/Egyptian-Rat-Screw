@@ -1,0 +1,1886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Egyptian Rat Screw</title>
+<style>
+  :root {
+    --table: #1e3245;
+    --table-edge: #12202e;
+    --wood-1: #3a2417;
+    --wood-2: #241408;
+    --card-face: #faf6ec;
+    --card-back: #7a2c2c;
+    --card-back-line: #c9a05a;
+    --ink-black: #22252a;
+    --ink-red: #b3372f;
+    --brass: #c9a05a;
+    --text-dim: #8aa0b5;
+    --good: #6fbf8f;
+    --bad: #d16a5f;
+    --panel: #16232f;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  html, body {
+    height:100%;
+    overflow:hidden;
+    touch-action: manipulation;
+    font-family: Georgia, 'Times New Roman', serif;
+    color: var(--card-face);
+    user-select:none; -webkit-user-select:none;
+  }
+
+  /* wood rail around the felt */
+  body {
+    background:
+      repeating-linear-gradient(93deg,
+        rgba(255,220,170,.05) 0 2px, transparent 2px 7px),
+      linear-gradient(180deg, var(--wood-1), var(--wood-2));
+    padding:7px;
+  }
+
+  #app {
+    height:100%;
+    border-radius:20px;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    padding: max(12px, env(safe-area-inset-top)) 8px max(16px, env(safe-area-inset-bottom));
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.055'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
+      radial-gradient(ellipse 120% 75% at 50% 38%, var(--table) 0%, var(--table-edge) 100%);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(201,160,90,.35),
+      inset 0 0 60px rgba(0,0,0,.55),
+      0 0 25px rgba(0,0,0,.6);
+    overflow:hidden;
+  }
+  /* lamp glow over the felt */
+  #app::before {
+    content:"";
+    position:absolute; inset:0;
+    background:radial-gradient(ellipse 60% 38% at 50% 40%, rgba(255,236,200,.07), transparent 70%);
+    pointer-events:none;
+  }
+
+  #app.shake { animation: shake .28s linear; }
+  @keyframes shake {
+    0%   { transform:translate(0,0) rotate(0); }
+    20%  { transform:translate(-5px,3px) rotate(-.45deg); }
+    40%  { transform:translate(5px,-2px) rotate(.4deg); }
+    60%  { transform:translate(-4px,-3px) rotate(-.3deg); }
+    80%  { transform:translate(3px,2px) rotate(.25deg); }
+    100% { transform:translate(0,0) rotate(0); }
+  }
+
+  /* tension glow while a challenge is live */
+  #tension {
+    position:absolute; inset:0;
+    border-radius:20px;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity .4s;
+    z-index:5;
+  }
+  #tension.on { opacity:1; animation:tensionPulse 1.5s ease-in-out infinite; }
+  #tension.cpu-pressure { box-shadow: inset 0 0 80px rgba(201,160,90,.32); }
+  #tension.you-pressure { box-shadow: inset 0 0 80px rgba(209,106,95,.34); }
+  @keyframes tensionPulse {
+    0%,100% { opacity:.55; }
+    50% { opacity:1; }
+  }
+
+  .zone { display:flex; flex-direction:column; align-items:center; gap:5px; position:relative; z-index:10; }
+  .zone-label {
+    font-size:11px; letter-spacing:2.5px; text-transform:uppercase;
+    color: var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+  }
+  .zone-label .count { color: var(--brass); display:inline-block; }
+  .zone-label .count.bump { animation:bump .4s ease-out; }
+  @keyframes bump {
+    0% { transform:scale(1); }
+    35% { transform:scale(1.55); }
+    100% { transform:scale(1); }
+  }
+  .zone-label.active-turn { color: var(--brass); }
+
+  /* ---------- cards ---------- */
+  .card {
+    width:79px; height:114px; border-radius:9px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.5);
+    position:absolute;
+  }
+  .card.face {
+    background:linear-gradient(155deg, #fffdf6 0%, var(--card-face) 55%, #efe8d6 100%);
+    border:1px solid #d8d0bd;
+    display:flex; flex-direction:column; justify-content:space-between;
+    padding:7px 8px;
+  }
+  .card.face .corner { line-height:1; font-size:19px; font-weight:bold; }
+  .card.face .corner .suit { font-size:17px; display:block; margin-top:1px; }
+  .card.face .corner.bottom { align-self:flex-end; transform:rotate(180deg); }
+  .card.face .pip {
+    position:absolute; top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    font-size:37px;
+    text-shadow:0 1px 0 rgba(255,255,255,.6);
+  }
+  .card.red { color:var(--ink-red); }
+  .card.black { color:var(--ink-black); }
+
+  .card.back {
+    background:
+      radial-gradient(circle at 50% 50%, rgba(201,160,90,.18) 0 17%, transparent 18%),
+      repeating-linear-gradient(45deg, rgba(201,160,90,.24) 0 1.5px, transparent 1.5px 8px),
+      repeating-linear-gradient(-45deg, rgba(201,160,90,.24) 0 1.5px, transparent 1.5px 8px),
+      linear-gradient(160deg, #8a3433 0%, var(--card-back) 45%, #5e2020 100%);
+    border:1px solid #521d1d;
+  }
+  .card.back::after {
+    content:"";
+    position:absolute; inset:5px;
+    border:1px solid var(--card-back-line);
+    box-shadow:inset 0 0 0 2.5px rgba(122,44,44,.9), inset 0 0 0 3.5px rgba(201,160,90,.55);
+    border-radius:5px;
+  }
+  .card.back::before {
+    content:"\2660";
+    position:absolute; top:50%; left:50%;
+    transform:translate(-50%,-52%);
+    font-size:29px;
+    color:rgba(201,160,90,.75);
+    text-shadow:0 1px 2px rgba(0,0,0,.4);
+    z-index:1;
+  }
+
+  /* ---------- flying card ---------- */
+  #fly-layer {
+    position:fixed; inset:0;
+    pointer-events:none;
+    z-index:60;
+    perspective:900px;
+  }
+  .fly-wrap {
+    position:absolute;
+    width:79px; height:114px;
+    transition: transform .24s cubic-bezier(.3,.7,.4,1);
+    transform-style:preserve-3d;
+  }
+  .fly-inner {
+    position:absolute; inset:0;
+    transform-style:preserve-3d;
+    transition: transform .24s cubic-bezier(.3,.7,.4,1);
+  }
+  .fly-inner .card {
+    position:absolute; inset:0;
+    backface-visibility:hidden;
+    -webkit-backface-visibility:hidden;
+  }
+  .fly-inner .card.face { transform:rotateY(180deg); }
+
+  /* ---------- decks ---------- */
+  .deck-spot { position:relative; width:85px; height:120px; }
+  .deck-spot .stack-card { position:absolute; left:0; top:0; }
+  .deck-spot.empty::before {
+    content:"";
+    position:absolute; inset:2px;
+    border:1.5px dashed rgba(138,160,181,.4);
+    border-radius:8px;
+  }
+  #player-deck { cursor:pointer; }
+  #player-deck.your-go .stack-card:last-child {
+    box-shadow:0 4px 12px rgba(0,0,0,.5), 0 0 18px rgba(201,160,90,.65);
+  }
+  #player-deck.your-go { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse {
+    0%,100% { filter:brightness(1); }
+    50% { filter:brightness(1.3); }
+  }
+
+  .tap-hint {
+    font-size:11px; color:var(--text-dim); font-style:italic;
+    min-height:14px; text-align:center;
+  }
+
+  /* ---------- center pile ---------- */
+  #pile-zone {
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    position:relative;
+    z-index:10;
+  }
+  #pile {
+    position:relative;
+    width:100%;
+    max-width:340px;
+    height:150px;
+    cursor:pointer;
+  }
+  #pile .card {
+    left:50%; top:50%;
+    margin-left:-40px; margin-top:-57px;
+  }
+  #pile.empty-pile::before {
+    content:"";
+    position:absolute; top:50%; left:50%;
+    width:97px; height:132px;
+    transform:translate(-50%,-50%);
+    border:1.5px dashed rgba(138,160,181,.35);
+    border-radius:10px;
+  }
+  #pile.empty-pile::after {
+    content:"SLAP ZONE";
+    position:absolute; top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    font-size:10px; letter-spacing:3px;
+    color:rgba(138,160,181,.5);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+  }
+
+  .shockwave {
+    position:absolute;
+    width:30px; height:30px;
+    border-radius:50%;
+    border:3px solid rgba(201,160,90,.85);
+    transform:translate(-50%,-50%) scale(.4);
+    opacity:1;
+    pointer-events:none;
+    animation:shock .45s ease-out forwards;
+    z-index:40;
+  }
+  @keyframes shock {
+    to { transform:translate(-50%,-50%) scale(6); opacity:0; border-width:1px; }
+  }
+
+  #bottom-card-tag {
+    font-size:11px; letter-spacing:1px;
+    color:var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    min-height:14px;
+  }
+  #bottom-card-tag .red { color:var(--ink-red); filter:brightness(1.6); }
+  #bottom-card-tag .black { color:var(--card-face); }
+
+  #status {
+    min-height:20px;
+    font-size:14px;
+    text-align:center;
+    color:var(--text-dim);
+    font-style:italic;
+    padding:0 12px;
+  }
+  #challenge-banner {
+    min-height:22px;
+    font-size:13px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    color:var(--brass);
+    text-align:center;
+    text-shadow:0 0 12px rgba(201,160,90,.5);
+  }
+  #flip-counter {
+    min-height:14px;
+    font-size:11px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    text-align:center;
+  }
+  #flip-counter.low { color:var(--brass); text-shadow:0 0 10px rgba(201,160,90,.5); }
+
+  /* ---------- slap flash ---------- */
+  #flash {
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    pointer-events:none;
+    opacity:0;
+    z-index:70;
+  }
+  #flash.show { animation: flashIn .9s ease-out; }
+  @keyframes flashIn {
+    0% { opacity:0; transform:scale(.6) rotate(-6deg); }
+    15% { opacity:1; transform:scale(1.08) rotate(-2deg); }
+    30% { transform:scale(1) rotate(-2deg); }
+    80% { opacity:1; }
+    100% { opacity:0; transform:scale(1) rotate(-2deg); }
+  }
+  #flash .msg {
+    font-size:32px; font-weight:bold;
+    letter-spacing:2px;
+    text-shadow:0 3px 0 rgba(0,0,0,.35), 0 6px 22px rgba(0,0,0,.6);
+    text-align:center;
+    padding:0 20px;
+  }
+  #flash .msg.good { color:var(--good); }
+  #flash .msg.bad { color:var(--bad); }
+  #flash .msg.brass { color:var(--brass); }
+
+  /* ---------- confetti ---------- */
+  .confetti {
+    position:fixed;
+    width:9px; height:14px;
+    top:-20px;
+    z-index:90;
+    pointer-events:none;
+    animation:confFall linear forwards;
+  }
+  @keyframes confFall {
+    to { transform:translateY(110vh) rotate(720deg); opacity:.7; }
+  }
+
+  /* ---------- buttons / overlays ---------- */
+  .btn {
+    font-family:Georgia,serif;
+    font-size:16px; letter-spacing:1px;
+    padding:12px 28px;
+    color:var(--brass);
+    background:transparent;
+    border:1.5px solid var(--brass);
+    border-radius:999px;
+    cursor:pointer;
+  }
+  .btn:active { background:var(--brass); color:var(--table-edge); }
+  .btn:focus-visible, #gear-btn:focus-visible, .seg button:focus-visible, .toggle:focus-visible {
+    outline:2px solid var(--brass); outline-offset:2px;
+  }
+
+  #overlay {
+    position:fixed; inset:0;
+    background:#12202e;
+    overflow:hidden;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:18px; z-index:100;
+    padding:24px;
+    text-align:center;
+  }
+  #menu-bg, #menu-scrim {
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    pointer-events:none;
+  }
+  #menu-scrim {
+    background:linear-gradient(180deg,
+      rgba(10,18,26,.78) 0%,
+      rgba(10,18,26,.5) 45%,
+      rgba(10,18,26,.84) 100%);
+  }
+  #overlay > *:not(#menu-bg):not(#menu-scrim) { position:relative; z-index:2; }
+
+  #table-bg {
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    pointer-events:none;
+    border-radius:20px;
+    z-index:1;
+  }
+  #overlay.hidden { display:none; }
+  #overlay h1 { font-size:30px; letter-spacing:1px; font-weight:normal; }
+  #overlay .rules {
+    font-size:13.5px; line-height:1.65; color:var(--text-dim);
+    max-width:330px;
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    text-align:left;
+  }
+  #overlay .rules b { color:var(--brass); font-weight:600; }
+
+  /* ---------- gear + settings ---------- */
+  #gear-btn {
+    position:fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width:44px; height:44px;
+    border-radius:50%;
+    border:1.5px solid rgba(201,160,90,.55);
+    background:rgba(22,35,47,.85);
+    color:var(--brass);
+    font-size:20px;
+    cursor:pointer;
+    z-index:110;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #gear-btn:active { transform:rotate(30deg); }
+
+  #settings {
+    position:fixed; inset:0;
+    background:rgba(10,18,26,.92);
+    z-index:120;
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+  }
+  #settings.hidden { display:none; }
+  #settings .sheet {
+    background:var(--panel);
+    border:1px solid rgba(201,160,90,.3);
+    border-bottom:none;
+    border-radius:18px 18px 0 0;
+    width:100%;
+    max-width:440px;
+    max-height:86vh;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+  }
+  .sheet h2 { font-size:20px; font-weight:normal; letter-spacing:1px; margin-bottom:4px; }
+  .sheet .sub {
+    font-size:12px; color:var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    margin-bottom:16px;
+  }
+  .sheet h3 {
+    font-size:11px; letter-spacing:2.5px; text-transform:uppercase;
+    color:var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    margin:18px 0 10px;
+    font-weight:600;
+  }
+
+  .seg { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .seg button {
+    font-family:Georgia,serif;
+    font-size:14px;
+    padding:10px 4px;
+    background:transparent;
+    color:var(--text-dim);
+    border:1.5px solid rgba(138,160,181,.35);
+    border-radius:10px;
+    cursor:pointer;
+  }
+  .seg button.on {
+    color:var(--table-edge);
+    background:var(--brass);
+    border-color:var(--brass);
+    font-weight:bold;
+  }
+  #diff-desc {
+    margin-top:8px;
+    font-size:12px; color:var(--text-dim); font-style:italic;
+    min-height:16px;
+  }
+
+  .toggle {
+    width:100%;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:12px;
+    padding:11px 0;
+    background:none; border:none;
+    border-bottom:1px solid rgba(138,160,181,.15);
+    cursor:pointer;
+    text-align:left;
+    color:var(--card-face);
+  }
+  .toggle .t-name { font-family:Georgia,serif; font-size:15.5px; }
+  .toggle .t-desc {
+    display:block;
+    font-size:11.5px; color:var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    margin-top:3px; line-height:1.4;
+  }
+  .toggle .pill {
+    flex:none;
+    width:46px; height:26px;
+    border-radius:999px;
+    border:1.5px solid rgba(138,160,181,.4);
+    position:relative;
+    transition:background .2s, border-color .2s;
+  }
+  .toggle .pill::after {
+    content:"";
+    position:absolute; top:2px; left:2px;
+    width:19px; height:19px;
+    border-radius:50%;
+    background:var(--text-dim);
+    transition:left .18s, background .18s;
+  }
+  .toggle.on .pill { background:rgba(201,160,90,.25); border-color:var(--brass); }
+  .toggle.on .pill::after { left:22px; background:var(--brass); }
+
+  #close-settings { margin-top:18px; width:100%; }
+
+  /* ---------- stats ---------- */
+  #stats-grid {
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+  }
+  .stat {
+    background:rgba(255,255,255,.04);
+    border:1px solid rgba(138,160,181,.18);
+    border-radius:10px;
+    padding:10px 6px;
+    text-align:center;
+  }
+  .stat .v { font-size:20px; color:var(--brass); }
+  .stat .l {
+    font-size:9.5px; letter-spacing:1px; text-transform:uppercase;
+    color:var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    margin-top:3px; line-height:1.3;
+  }
+  #reset-stats {
+    margin-top:12px; width:100%;
+    font-size:13px; padding:9px;
+    color:var(--text-dim);
+    border-color:rgba(138,160,181,.4);
+  }
+  #reset-stats.arm { color:var(--bad); border-color:var(--bad); }
+
+  .ov-stats {
+    font-size:12.5px;
+    letter-spacing:1.5px;
+    color:var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    min-height:16px;
+  }
+  .ov-stats b { color:var(--brass); font-weight:600; }
+
+  .ov-series {
+    font-size:15px;
+    letter-spacing:1px;
+    color:var(--card-face);
+    min-height:18px;
+  }
+  .ov-series b { color:var(--brass); }
+
+  #menu-controls {
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    width:100%;
+    max-width:330px;
+  }
+  .menu-label {
+    font-size:11px; letter-spacing:2.5px; text-transform:uppercase;
+    color:var(--text-dim);
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    text-align:left;
+    margin-top:4px;
+  }
+  .seg-2 { grid-template-columns:repeat(2,1fr); }
+  .seg-stack { grid-template-columns:1fr; }
+  .seg button small {
+    display:block;
+    font-size:10px;
+    letter-spacing:.4px;
+    margin-top:3px;
+    font-family:-apple-system,Helvetica,Arial,sans-serif;
+    font-weight:normal;
+    opacity:.8;
+  }
+  .hidden-ctl { display:none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #player-deck.your-go, #tension.on { animation:none; }
+    #app.shake { animation:none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <svg id="table-bg" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <!-- giant faint suit doodles, kept clear of decks and pile -->
+    <g fill="#faf6ec" opacity="0.05" font-family="Georgia, serif" text-anchor="middle">
+      <text x="52" y="290" font-size="130" transform="rotate(-14 52 290)">&#9824;</text>
+      <text x="352" y="215" font-size="110" transform="rotate(11 352 215)">&#9827;</text>
+      <text x="48" y="545" font-size="105" transform="rotate(9 48 545)">&#9830;</text>
+      <text x="354" y="530" font-size="125" transform="rotate(-10 354 530)">&#9829;</text>
+    </g>
+    <!-- corner chalk swirls -->
+    <g fill="none" stroke="#faf6ec" opacity="0.09" stroke-width="3" stroke-linecap="round">
+      <path d="M -4 66 Q 34 62 44 30 Q 50 10 38 -4"/>
+      <path d="M 404 62 Q 368 60 356 32 Q 349 12 362 -4"/>
+      <path d="M -4 636 Q 36 640 46 668 Q 52 686 40 704"/>
+      <path d="M 404 640 Q 366 642 355 670 Q 349 688 361 704"/>
+      <circle cx="26" cy="88" r="3"/>
+      <circle cx="374" cy="84" r="3"/>
+    </g>
+    <!-- mug ring stains -->
+    <g fill="none" stroke="#faf6ec" opacity="0.06" stroke-width="4">
+      <circle cx="345" cy="352" r="24"/>
+      <circle cx="338" cy="346" r="19"/>
+      <circle cx="52" cy="160" r="16"/>
+    </g>
+    <!-- cartoon chips resting on the rail corners -->
+    <g stroke="#0d1620" stroke-width="2.5">
+      <g transform="translate(12,688)">
+        <circle r="17" fill="#b3372f"/>
+        <circle r="10" fill="none" stroke="#faf6ec" stroke-width="2" stroke-dasharray="4 5"/>
+      </g>
+      <g transform="translate(42,700)">
+        <circle r="17" fill="#2c5c8f"/>
+        <circle r="10" fill="none" stroke="#faf6ec" stroke-width="2" stroke-dasharray="4 5"/>
+      </g>
+      <g transform="translate(388,694)">
+        <circle r="17" fill="#faf6ec"/>
+        <circle r="10" fill="none" stroke="#b3372f" stroke-width="2" stroke-dasharray="4 5"/>
+      </g>
+    </g>
+  </svg>
+  <div id="tension"></div>
+
+  <div class="zone">
+    <div class="zone-label" id="cpu-label">CPU · <span class="count" id="cpu-count">26</span></div>
+    <div class="deck-spot" id="cpu-deck"></div>
+  </div>
+
+  <div id="pile-zone">
+    <div id="challenge-banner"></div>
+    <div id="flip-counter"></div>
+    <div id="pile" class="empty-pile"></div>
+    <div id="bottom-card-tag"></div>
+    <div id="status"></div>
+  </div>
+
+  <div class="zone">
+    <div class="deck-spot" id="player-deck"></div>
+    <div class="tap-hint" id="tap-hint"></div>
+    <div class="zone-label" id="player-label">You · <span class="count" id="player-count">26</span></div>
+  </div>
+</div>
+
+<div id="fly-layer"></div>
+
+<button id="gear-btn" aria-label="Settings">&#9881;</button>
+
+<div id="flash"><div class="msg" id="flash-msg"></div></div>
+
+<div id="overlay">
+  <svg id="menu-bg" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <!-- wall -->
+    <rect width="400" height="700" fill="#24384f"/>
+    <!-- faint wallpaper suits -->
+    <g fill="#faf6ec" opacity="0.045" font-family="Georgia, serif" text-anchor="middle">
+      <text x="200" y="120" font-size="22">&#9827;</text>
+      <text x="255" y="230" font-size="20">&#9830;</text>
+      <text x="150" y="300" font-size="22">&#9829;</text>
+      <text x="330" y="330" font-size="20">&#9824;</text>
+      <text x="70" y="250" font-size="20">&#9824;</text>
+      <text x="240" y="380" font-size="20">&#9827;</text>
+    </g>
+    <!-- window with night sky -->
+    <g transform="translate(28,54)">
+      <rect x="-8" y="-8" width="118" height="142" rx="7" fill="#3a2417" stroke="#0d1620" stroke-width="3"/>
+      <rect width="102" height="126" fill="#0c1930"/>
+      <circle cx="72" cy="36" r="15" fill="#f5e6c4"/>
+      <circle cx="66" cy="32" r="4" fill="#0c1930" opacity="0.18"/>
+      <circle cx="77" cy="42" r="3" fill="#0c1930" opacity="0.15"/>
+      <circle cx="22" cy="24" r="2" fill="#faf6ec"/>
+      <circle cx="38" cy="58" r="1.6" fill="#faf6ec"/>
+      <circle cx="16" cy="86" r="1.8" fill="#faf6ec"/>
+      <circle cx="60" cy="96" r="1.5" fill="#faf6ec"/>
+      <rect x="48" width="6" height="126" fill="#3a2417" stroke="#0d1620" stroke-width="2"/>
+      <rect y="60" width="102" height="6" fill="#3a2417" stroke="#0d1620" stroke-width="2"/>
+    </g>
+    <!-- pendant lamp -->
+    <line x1="200" y1="0" x2="200" y2="68" stroke="#0d1620" stroke-width="4"/>
+    <path d="M 184 68 h 32 l 15 36 h -62 z" fill="#c9a05a" stroke="#0d1620" stroke-width="3"/>
+    <circle cx="200" cy="112" r="8" fill="#ffe9b8" stroke="#0d1620" stroke-width="2"/>
+    <ellipse cx="200" cy="114" rx="30" ry="12" fill="#ffe9b8" opacity="0.3"/>
+    <polygon points="170,106 230,106 330,470 70,470" fill="#ffe9b8" opacity="0.06"/>
+    <!-- framed ace poster -->
+    <g transform="translate(282,84)">
+      <rect x="-8" y="-8" width="102" height="126" rx="6" fill="#3a2417" stroke="#0d1620" stroke-width="3"/>
+      <rect width="86" height="110" fill="#faf6ec"/>
+      <text x="14" y="26" font-size="20" font-family="Georgia, serif" fill="#22252a">A</text>
+      <text x="43" y="76" font-size="52" font-family="Georgia, serif" fill="#22252a" text-anchor="middle">&#9824;</text>
+      <text x="74" y="102" font-size="20" font-family="Georgia, serif" fill="#22252a" transform="rotate(180 74 96)">A</text>
+    </g>
+    <!-- shelf with trophy and cat -->
+    <g transform="translate(258,318)">
+      <rect width="130" height="10" rx="3" fill="#3a2417" stroke="#0d1620" stroke-width="2.5"/>
+      <path d="M 14 10 l 8 16 M 108 10 l -8 16" stroke="#0d1620" stroke-width="3"/>
+      <!-- trophy -->
+      <g transform="translate(88,-34)">
+        <path d="M 4 0 h 24 q 0 20 -12 22 q -12 -2 -12 -22 z" fill="#c9a05a" stroke="#0d1620" stroke-width="2.5"/>
+        <rect x="10" y="22" width="12" height="6" fill="#c9a05a" stroke="#0d1620" stroke-width="2"/>
+        <rect x="6" y="28" width="20" height="6" rx="1" fill="#3a2417" stroke="#0d1620" stroke-width="2"/>
+      </g>
+      <!-- cat -->
+      <g transform="translate(18,-30)">
+        <ellipse cx="14" cy="22" rx="15" ry="9" fill="#101b28"/>
+        <circle cx="26" cy="8" r="9" fill="#101b28"/>
+        <path d="M 20 2 l 2 -7 l 5 5 z M 32 2 l -2 -7 l -5 5 z" fill="#101b28"/>
+        <path d="M 0 24 q -8 -2 -6 -12" fill="none" stroke="#101b28" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="23" cy="7" r="1.4" fill="#c9a05a"/>
+        <circle cx="29" cy="7" r="1.4" fill="#c9a05a"/>
+      </g>
+    </g>
+    <!-- wainscoting -->
+    <rect y="470" width="400" height="230" fill="#1b2c3f"/>
+    <rect y="463" width="400" height="8" fill="#c9a05a" opacity="0.4"/>
+    <g stroke="#142337" stroke-width="3">
+      <line x1="55" y1="480" x2="55" y2="700"/>
+      <line x1="140" y1="480" x2="140" y2="700"/>
+      <line x1="260" y1="480" x2="260" y2="700"/>
+      <line x1="345" y1="480" x2="345" y2="700"/>
+    </g>
+    <!-- card table foreground -->
+    <ellipse cx="200" cy="765" rx="330" ry="195" fill="#3a2417" stroke="#0d1620" stroke-width="5"/>
+    <ellipse cx="200" cy="770" rx="300" ry="170" fill="#2c5c46" stroke="#234b39" stroke-width="4"/>
+    <!-- scattered cards -->
+    <g stroke="#0d1620" stroke-width="2.5" font-family="Georgia, serif" text-anchor="middle">
+      <g transform="translate(112,600) rotate(-14)">
+        <rect x="-23" y="-32" width="46" height="64" rx="5" fill="#faf6ec"/>
+        <text y="12" font-size="30" fill="#b3372f" stroke="none">&#9829;</text>
+      </g>
+      <g transform="translate(200,586) rotate(4)">
+        <rect x="-23" y="-32" width="46" height="64" rx="5" fill="#faf6ec"/>
+        <text y="12" font-size="30" fill="#22252a" stroke="none">&#9824;</text>
+      </g>
+      <g transform="translate(282,606) rotate(17)">
+        <rect x="-23" y="-32" width="46" height="64" rx="5" fill="#faf6ec"/>
+        <text y="12" font-size="30" fill="#b3372f" stroke="none">&#9830;</text>
+      </g>
+    </g>
+    <!-- chip stacks -->
+    <g stroke="#0d1620" stroke-width="2.5">
+      <g transform="translate(66,646)">
+        <ellipse cy="10" rx="18" ry="7" fill="#8f2b26"/>
+        <ellipse cy="2" rx="18" ry="7" fill="#b3372f"/>
+        <ellipse cy="-6" rx="18" ry="7" fill="#b3372f"/>
+        <ellipse cy="-6" rx="10" ry="4" fill="none" stroke="#faf6ec" stroke-width="2" stroke-dasharray="4 4"/>
+      </g>
+      <g transform="translate(338,636)">
+        <ellipse cy="8" rx="18" ry="7" fill="#22466e"/>
+        <ellipse cy="0" rx="18" ry="7" fill="#2c5c8f"/>
+        <ellipse cy="0" rx="10" ry="4" fill="none" stroke="#faf6ec" stroke-width="2" stroke-dasharray="4 4"/>
+      </g>
+    </g>
+  </svg>
+  <div id="menu-scrim"></div>
+  <h1 id="overlay-title">Egyptian Rat Screw</h1>
+  <div class="ov-stats" id="overlay-stats"></div>
+  <div class="ov-series" id="series-line"></div>
+  <div id="menu-controls">
+    <div class="menu-label">Deck</div>
+    <div class="seg seg-stack" id="mode-seg">
+      <button data-mode="standard">Standard Deck<small>26 cards each · the full ritual</small></button>
+      <button data-mode="quick">Quick Battle<small>13 cards each · rest stay boxed</small></button>
+      <button data-mode="limited">Limited Engagement<small>26 each · 200 flips · most cards wins</small></button>
+    </div>
+    <div class="menu-label">Match</div>
+    <div class="seg seg-2" id="match-seg">
+      <button data-match="single">Single Game</button>
+      <button data-match="bo3">Best of 3</button>
+    </div>
+    <div class="rules">
+      <b>Flip</b> your deck on your turn. <b>Slap</b> doubles &amp; sandwiches (plus any house rules) to win the pile. <b>J/Q/K/A</b> demand a face card back in 1/2/3/4 flips or the pile goes to the challenger. False slaps <b>burn</b> a card. House rules, difficulty &amp; stats live behind the &#9881; gear.
+    </div>
+  </div>
+  <button class="btn" id="start-btn">Deal Me In</button>
+</div>
+
+<div id="settings" class="hidden">
+  <div class="sheet">
+    <h2>Table Settings</h2>
+    <div class="sub">Changes apply immediately — even mid-hand.</div>
+
+    <h3>CPU Difficulty</h3>
+    <div class="seg" id="diff-seg">
+      <button data-diff="easy">Easy</button>
+      <button data-diff="normal">Normal</button>
+      <button data-diff="hard">Hard</button>
+      <button data-diff="brutal">Brutal</button>
+    </div>
+    <div id="diff-desc"></div>
+
+    <h3>House Rules</h3>
+    <div id="rule-toggles"></div>
+
+    <h3>Assists</h3>
+    <div id="assist-toggles"></div>
+
+    <h3>Lifetime Stats</h3>
+    <div id="stats-grid"></div>
+    <button class="btn" id="reset-stats">Reset Stats</button>
+
+    <button class="btn" id="close-settings">Back to the Table</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var SUITS = [
+    { symbol:'\u2660', color:'black' },
+    { symbol:'\u2665', color:'red' },
+    { symbol:'\u2666', color:'red' },
+    { symbol:'\u2663', color:'black' }
+  ];
+  var RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  var CHANCES = { 'J':1, 'Q':2, 'K':3, 'A':4 };
+  var FLY_MS = 240;
+  var SWEEP_MS = 380;
+  var FLIP_LIMIT = 200;
+
+  var reducedMotion = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- settings ----------
+
+  var DIFFS = {
+    easy:   { flip:[950,1500], slap:[750,1500], miss:0.32, falseSlap:0.08,
+              desc:'CPU naps at the table. Good for learning the combos.' },
+    normal: { flip:[750,1150], slap:[420,900],  miss:0.15, falseSlap:0.05,
+              desc:'A fair fight. CPU reacts like a decent human.' },
+    hard:   { flip:[650,1000], slap:[300,650],  miss:0.07, falseSlap:0.03,
+              desc:'CPU has had its coffee. You need real reflexes.' },
+    brutal: { flip:[550,900],  slap:[190,430],  miss:0.02, falseSlap:0.01,
+              desc:'Basically a mongoose. Wins on anything you hesitate on.' }
+  };
+
+  var RULE_DEFS = [
+    { key:'marriage',  name:'Marriage',   desc:'King and Queen back-to-back, either order.' },
+    { key:'divorce',   name:'Divorce',    desc:'King and Queen separated by one card.' },
+    { key:'topBottom', name:'Top-Bottom', desc:'Top card matches the bottom card of the pile. Bottom card shown under the pile while this is on.' },
+    { key:'run3',      name:'Run of 3',   desc:'Three consecutive ranks in a row, up or down (ace high or low).' },
+    { key:'addToTen',  name:'Add to Ten', desc:'Two number cards in a row summing to 10 (ace counts as 1).' }
+  ];
+
+  var ASSIST_DEFS = [
+    { key:'hints', name:'Slap callouts', desc:'Status line announces when a slappable combo hits the pile. Turn off for a pure reflex game.' },
+    { key:'sound', name:'Table sounds', desc:'Card whooshes, slap thwacks, and win stings — synthesized live, no audio files.' }
+  ];
+
+  var settings = {
+    difficulty: 'normal',
+    rules: { marriage:false, divorce:false, topBottom:false, run3:false, addToTen:false },
+    assists: { hints:true, sound:true }
+  };
+
+  function diff() { return DIFFS[settings.difficulty]; }
+
+  // ---------- sound (Web Audio, all synthesized) ----------
+
+  var AC = null, master = null, noiseBuf = null;
+
+  function audioReady() {
+    if (!settings.assists.sound) return false;
+    if (!AC) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
+      AC = new Ctx();
+      master = AC.createGain();
+      master.gain.value = 0.45;
+      master.connect(AC.destination);
+      var len = Math.floor(AC.sampleRate * 0.5);
+      noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+      var d = noiseBuf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (AC.state === 'suspended') AC.resume();
+    return true;
+  }
+
+  function noiseHit(o) {
+    // o: dur, gain, type, from, to?, q?, delay?
+    var t = AC.currentTime + (o.delay || 0);
+    var src = AC.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    var f = AC.createBiquadFilter();
+    f.type = o.type || 'bandpass';
+    f.frequency.setValueAtTime(o.from, t);
+    if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.dur);
+    f.Q.value = o.q || 1;
+    var g = AC.createGain();
+    g.gain.setValueAtTime(o.gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + o.dur);
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t); src.stop(t + o.dur + 0.02);
+  }
+
+  function pitch(o) {
+    // o: freq, to?, dur, gain, type?, delay?
+    var t = AC.currentTime + (o.delay || 0);
+    var osc = AC.createOscillator();
+    osc.type = o.type || 'triangle';
+    osc.frequency.setValueAtTime(o.freq, t);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + o.dur);
+    var g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(o.gain, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + o.dur);
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + o.dur + 0.02);
+  }
+
+  var SFX = {
+    whoosh: function () { if (!audioReady()) return;
+      noiseHit({ dur:0.2, gain:0.12, type:'bandpass', from:500, to:2600, q:1.4 });
+    },
+    land: function () { if (!audioReady()) return;
+      noiseHit({ dur:0.05, gain:0.14, type:'highpass', from:1800 });
+      pitch({ freq:150, to:95, dur:0.09, gain:0.1, type:'sine' });
+    },
+    slam: function () { if (!audioReady()) return;
+      noiseHit({ dur:0.1, gain:0.4, type:'lowpass', from:3500, to:400 });
+      pitch({ freq:190, to:55, dur:0.2, gain:0.5, type:'sine' });
+    },
+    buzz: function () { if (!audioReady()) return;
+      pitch({ freq:130, to:70, dur:0.28, gain:0.18, type:'square' });
+    },
+    alert: function () { if (!audioReady()) return;
+      pitch({ freq:392, dur:0.1, gain:0.13 });
+      pitch({ freq:587, dur:0.14, gain:0.13, delay:0.1 });
+    },
+    riffle: function () { if (!audioReady()) return;
+      for (var i = 0; i < 6; i++)
+        noiseHit({ dur:0.03, gain:0.09, type:'highpass', from:2500, delay:i*0.03 });
+    },
+    winGame: function () { if (!audioReady()) return;
+      [523, 659, 784, 1047].forEach(function (f, i) {
+        pitch({ freq:f, dur:0.22, gain:0.15, delay:i*0.12 });
+      });
+    },
+    loseGame: function () { if (!audioReady()) return;
+      [392, 330, 262, 196].forEach(function (f, i) {
+        pitch({ freq:f, dur:0.24, gain:0.12, delay:i*0.13, type:'sawtooth' });
+      });
+    },
+    tick: function () { if (!audioReady()) return;
+      noiseHit({ dur:0.025, gain:0.08, type:'highpass', from:3000 });
+    }
+  };
+
+  // ---------- stats ----------
+
+  var STATS_KEY = 'ers-stats-v1';
+  var DEFAULT_STATS = {
+    gamesWon:0, gamesLost:0,
+    slapsWon:0, slapsLost:0, badSlaps:0,
+    challengesWon:0, challengesLost:0,
+    biggestPile:0,
+    curStreak:0, bestStreak:0,
+    bestReaction:null
+  };
+
+  function loadStats() {
+    try {
+      var raw = localStorage.getItem(STATS_KEY);
+      if (raw) return Object.assign({}, DEFAULT_STATS, JSON.parse(raw));
+    } catch (e) { /* storage unavailable: session-only stats */ }
+    return Object.assign({}, DEFAULT_STATS);
+  }
+
+  function saveStats() {
+    try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch (e) {}
+  }
+
+  var stats = loadStats();
+
+  function bumpStat(key) {
+    stats[key] = (stats[key] || 0) + 1;
+    saveStats();
+    renderStats();
+  }
+
+  var STAT_CELLS = [
+    { l:'Record',        v:function(){ return stats.gamesWon + '\u2013' + stats.gamesLost; } },
+    { l:'Win %',         v:function(){ var g = stats.gamesWon + stats.gamesLost;
+                                       return g ? Math.round(100 * stats.gamesWon / g) + '%' : '\u2014'; } },
+    { l:'Best Streak',   v:function(){ return stats.bestStreak; } },
+    { l:'Slaps Won',     v:function(){ return stats.slapsWon; } },
+    { l:'Slaps Lost',    v:function(){ return stats.slapsLost; } },
+    { l:'Bad Slaps',     v:function(){ return stats.badSlaps; } },
+    { l:'Challenges Won',  v:function(){ return stats.challengesWon; } },
+    { l:'Challenges Lost', v:function(){ return stats.challengesLost; } },
+    { l:'Biggest Pile',  v:function(){ return stats.biggestPile || '\u2014'; } },
+    { l:'Best Slap',     v:function(){ return stats.bestReaction === null ? '\u2014' : stats.bestReaction + 'ms'; } }
+  ];
+
+  function renderStats() {
+    if (!els.statsGrid) return;
+    els.statsGrid.innerHTML = STAT_CELLS.map(function (c) {
+      return '<div class="stat"><div class="v">' + c.v() + '</div>' +
+             '<div class="l">' + c.l + '</div></div>';
+    }).join('');
+  }
+
+  function updateOverlayStats() {
+    var g = stats.gamesWon + stats.gamesLost;
+    els.overlayStats.innerHTML = g === 0 ? '' :
+      'Lifetime <b>' + stats.gamesWon + '\u2013' + stats.gamesLost + '</b>' +
+      (stats.curStreak > 1 ? ' &nbsp;\u00b7&nbsp; <b>' + stats.curStreak + '</b> in a row' : '');
+  }
+
+  // ---------- state ----------
+
+  var state = {
+    phase: 'idle',
+    playerDeck: [],
+    cpuDeck: [],
+    pile: [],
+    pileMeta: [],
+    turn: 'player',
+    challenge: null,
+    playerStunned: false,
+    flightLock: false,
+    sweeping: false,
+    totalCards: 52,
+    flipsMade: 0
+  };
+
+  var menuSel = { mode:'standard', match:'single' };
+  var series = { playerWins:0, cpuWins:0, gameNum:1 };
+  var overlayMode = 'menu';   // 'menu' | 'interstitial'
+
+  var timers = [];
+  var cpuSlapTimer = null;
+  var comboSince = null;   // performance.now() when the live pile last became slappable
+
+  var els = {};
+  ['app','tension','player-deck','cpu-deck','player-count','cpu-count','player-label',
+   'cpu-label','pile','status','challenge-banner','tap-hint','flash','flash-msg',
+   'overlay','start-btn','gear-btn','settings','close-settings','diff-seg','diff-desc',
+   'rule-toggles','assist-toggles','bottom-card-tag','fly-layer',
+   'stats-grid','reset-stats','overlay-stats',
+   'overlay-title','series-line','menu-controls','mode-seg','match-seg','start-btn',
+   'flip-counter'
+  ].forEach(function (id) {
+    els[id.replace(/-([a-z])/g, function (m, c) { return c.toUpperCase(); })] =
+      document.getElementById(id);
+  });
+
+  // ---------- helpers ----------
+
+  function rand(min, max) { return min + Math.random() * (max - min); }
+  function later(fn, ms) { var id = setTimeout(fn, ms); timers.push(id); return id; }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; cpuSlapTimer = null; }
+  function other(who) { return who === 'player' ? 'cpu' : 'player'; }
+  function deckOf(who) { return who === 'player' ? state.playerDeck : state.cpuDeck; }
+  function deckSpot(who) { return who === 'player' ? els.playerDeck : els.cpuDeck; }
+
+  function buildDeck() {
+    var d = [];
+    SUITS.forEach(function (s) {
+      RANKS.forEach(function (r) { d.push({ rank:r, suit:s.symbol, color:s.color }); });
+    });
+    return d;
+  }
+
+  function shuffle(d) {
+    for (var i = d.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = d[i]; d[i] = d[j]; d[j] = t;
+    }
+    return d;
+  }
+
+  // ---------- slap detection ----------
+
+  function rankVals(r) {
+    if (r === 'A') return [1, 14];
+    return [RANKS.indexOf(r) + 1];
+  }
+
+  function numVal(r) {
+    if (r === 'A') return 1;
+    var v = parseInt(r, 10);
+    return (v >= 2 && v <= 9) ? v : null;
+  }
+
+  function isRoyalPair(a, b) {
+    return (a === 'K' && b === 'Q') || (a === 'Q' && b === 'K');
+  }
+
+  function isRun3(a, b, c) {
+    var A = rankVals(a), B = rankVals(b), C = rankVals(c);
+    for (var i = 0; i < A.length; i++)
+      for (var j = 0; j < B.length; j++)
+        for (var k = 0; k < C.length; k++) {
+          var d1 = B[j] - A[i], d2 = C[k] - B[j];
+          if ((d1 === 1 && d2 === 1) || (d1 === -1 && d2 === -1)) return true;
+        }
+    return false;
+  }
+
+  function bottomFaceUpCard() {
+    for (var i = 0; i < state.pile.length; i++) {
+      if (!state.pile[i].faceDown) return state.pile[i];
+    }
+    return null;
+  }
+
+  function pileIsSlappable() {
+    var p = state.pile, n = p.length, r = settings.rules;
+    if (n === 0) return null;
+    var top = p[n-1], second = n >= 2 ? p[n-2] : null, third = n >= 3 ? p[n-3] : null;
+
+    if (second && top.rank === second.rank) return 'Double';
+    if (third && top.rank === third.rank) return 'Sandwich';
+    if (r.marriage && second && isRoyalPair(top.rank, second.rank)) return 'Marriage';
+    if (r.divorce && third && isRoyalPair(top.rank, third.rank)) return 'Divorce';
+    if (r.topBottom && n >= 2) {
+      var bottom = bottomFaceUpCard();
+      if (bottom && bottom !== top && top.rank === bottom.rank) return 'Top-Bottom';
+    }
+    if (r.run3 && third && isRun3(third.rank, second.rank, top.rank)) return 'Run of 3';
+    if (r.addToTen && second) {
+      var v1 = numVal(top.rank), v2 = numVal(second.rank);
+      if (v1 !== null && v2 !== null && v1 + v2 === 10) return 'Add to Ten';
+    }
+    return null;
+  }
+
+  // ---------- rendering ----------
+
+  function cardFaceHTML(card) {
+    return '<div class="corner">' + card.rank + '<span class="suit">' + card.suit + '</span></div>' +
+           '<div class="pip">' + card.suit + '</div>' +
+           '<div class="corner bottom">' + card.rank + '<span class="suit">' + card.suit + '</span></div>';
+  }
+
+  function makeCardEl(card, faceUp) {
+    var el = document.createElement('div');
+    if (faceUp && !card.faceDown) {
+      el.className = 'card face ' + card.color;
+      el.innerHTML = cardFaceHTML(card);
+    } else {
+      el.className = 'card back';
+    }
+    return el;
+  }
+
+  function renderDecks(bumpWho) {
+    ['player','cpu'].forEach(function (who) {
+      var deck = deckOf(who);
+      var spot = deckSpot(who);
+      spot.innerHTML = '';
+      spot.classList.toggle('empty', deck.length === 0);
+      var layers = Math.min(4, Math.ceil(deck.length / 13));
+      for (var i = 0; i < layers; i++) {
+        var c = document.createElement('div');
+        c.className = 'card back stack-card';
+        c.style.transform = 'translate(' + (-i*1.5) + 'px,' + (-i*1.5) + 'px)';
+        spot.appendChild(c);
+      }
+    });
+    els.playerCount.textContent = state.playerDeck.length;
+    els.cpuCount.textContent = state.cpuDeck.length;
+    if (bumpWho) {
+      var el = bumpWho === 'player' ? els.playerCount : els.cpuCount;
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+    }
+  }
+
+  function renderPile() {
+    els.pile.innerHTML = '';
+    els.pile.classList.toggle('empty-pile', state.pile.length === 0);
+    var start = Math.max(0, state.pile.length - 8);
+    for (var i = start; i < state.pile.length; i++) {
+      var card = state.pile[i];
+      var m = state.pileMeta[i];
+      var el = makeCardEl(card, true);
+      el.style.transform = 'translate(' + m.dx + 'px,' + m.dy + 'px) rotate(' + m.rot + 'deg)';
+      el.style.zIndex = i + 1;
+      els.pile.appendChild(el);
+    }
+    renderBottomTag();
+  }
+
+  function renderBottomTag() {
+    if (!settings.rules.topBottom || state.pile.length === 0) {
+      els.bottomCardTag.innerHTML = '';
+      return;
+    }
+    var b = bottomFaceUpCard();
+    if (!b) { els.bottomCardTag.innerHTML = ''; return; }
+    els.bottomCardTag.innerHTML =
+      'bottom card: <span class="' + b.color + '">' + b.rank + b.suit + '</span>';
+  }
+
+  function renderTurn() {
+    var yourGo = state.phase === 'playing' && state.turn === 'player' && !state.sweeping;
+    els.playerDeck.classList.toggle('your-go', yourGo);
+    els.playerLabel.classList.toggle('active-turn', state.turn === 'player');
+    els.cpuLabel.classList.toggle('active-turn', state.turn === 'cpu');
+    els.tapHint.textContent = yourGo ? 'tap your deck to flip' : '';
+  }
+
+  function renderBanner() {
+    if (!state.challenge) {
+      els.challengeBanner.textContent = '';
+      els.tension.className = '';
+      return;
+    }
+    var c = state.challenge;
+    var answering = other(c.owner);
+    els.challengeBanner.textContent =
+      (answering === 'player' ? 'You need' : 'CPU needs') + ' a face card \u2014 ' +
+      c.remaining + (c.remaining === 1 ? ' chance' : ' chances') + ' left';
+    els.tension.className = 'on ' + (answering === 'player' ? 'you-pressure' : 'cpu-pressure');
+  }
+
+  function setStatus(txt) { els.status.textContent = txt || ''; }
+
+  function flash(msg, tone) {
+    els.flashMsg.textContent = msg;
+    els.flashMsg.className = 'msg ' + (tone || 'brass');
+    els.flash.classList.remove('show');
+    void els.flash.offsetWidth;
+    els.flash.classList.add('show');
+  }
+
+  function shakeTable() {
+    if (reducedMotion) return;
+    els.app.classList.remove('shake');
+    void els.app.offsetWidth;
+    els.app.classList.add('shake');
+  }
+
+  function shockwaveAt(x, y) {
+    if (reducedMotion) return;
+    var s = document.createElement('div');
+    s.className = 'shockwave';
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    els.flyLayer.appendChild(s);
+    setTimeout(function () { s.remove(); }, 500);
+  }
+
+  function pileCenter() {
+    var r = els.pile.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function confettiBurst() {
+    if (reducedMotion) return;
+    var colors = ['#c9a05a','#faf6ec','#7a2c2c','#6fbf8f'];
+    for (var i = 0; i < 28; i++) {
+      var c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = rand(2, 98) + 'vw';
+      c.style.background = colors[Math.floor(Math.random() * colors.length)];
+      c.style.animationDuration = rand(1.4, 2.4) + 's';
+      c.style.animationDelay = rand(0, .5) + 's';
+      c.style.transform = 'rotate(' + rand(0, 360) + 'deg)';
+      document.body.appendChild(c);
+      (function (el) { setTimeout(function () { el.remove(); }, 3200); })(c);
+    }
+  }
+
+  // ---------- card flight ----------
+
+  function flyCard(opts) {
+    // opts: from (element), card, meta, reveal (bool), onLand
+    if (reducedMotion) { SFX.land(); opts.onLand(); return; }
+
+    var fromRect = opts.from.getBoundingClientRect();
+    var pc = pileCenter();
+
+    var wrap = document.createElement('div');
+    wrap.className = 'fly-wrap';
+    wrap.style.left = fromRect.left + 'px';
+    wrap.style.top = fromRect.top + 'px';
+
+    var inner = document.createElement('div');
+    inner.className = 'fly-inner';
+    inner.appendChild(makeCardEl(opts.card, false));       // back
+    if (opts.reveal) {
+      var faceEl = makeCardEl({ rank:opts.card.rank, suit:opts.card.suit, color:opts.card.color }, true);
+      inner.appendChild(faceEl);                            // face (pre-rotated 180)
+    }
+    wrap.appendChild(inner);
+    els.flyLayer.appendChild(wrap);
+    SFX.whoosh();
+
+    var dx = pc.x - 40 - fromRect.left + opts.meta.dx;
+    var dy = pc.y - 57 - fromRect.top + opts.meta.dy;
+
+    requestAnimationFrame(function () {
+      wrap.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + opts.meta.rot + 'deg)';
+      if (opts.reveal) inner.style.transform = 'rotateY(180deg)';
+    });
+
+    setTimeout(function () {
+      wrap.remove();
+      SFX.land();
+      opts.onLand();
+    }, FLY_MS + 20);
+  }
+
+  // ---------- game flow ----------
+
+  function startGame() {
+    clearTimers();
+    var full = shuffle(buildDeck());
+    var per = menuSel.mode === 'quick' ? 13 : 26;
+    state.totalCards = per * 2;
+    state.playerDeck = full.slice(0, per);
+    state.cpuDeck = full.slice(per, per * 2);
+    state.pile = [];
+    state.pileMeta = [];
+    state.challenge = null;
+    state.playerStunned = false;
+    state.flightLock = false;
+    state.sweeping = false;
+    state.turn = Math.random() < 0.5 ? 'player' : 'cpu';
+    state.phase = 'playing';
+    state.flipsMade = 0;
+
+    els.overlay.classList.add('hidden');
+    renderDecks(); renderPile(); renderBanner(); renderTurn();
+    updateFlipCounter();
+    SFX.riffle();
+    var prefix = menuSel.match === 'bo3' ? 'Game ' + series.gameNum + ' \u2014 ' : '';
+    setStatus(prefix + (state.turn === 'player' ? 'You lead.' : 'CPU leads.'));
+
+    if (state.turn === 'cpu') scheduleCpuFlip();
+  }
+
+  function limitReached() {
+    return menuSel.mode === 'limited' && state.flipsMade >= FLIP_LIMIT;
+  }
+
+  function updateFlipCounter() {
+    if (menuSel.mode !== 'limited' || state.phase !== 'playing') {
+      els.flipCounter.textContent = '';
+      els.flipCounter.classList.remove('low');
+      return;
+    }
+    var left = Math.max(0, FLIP_LIMIT - state.flipsMade);
+    if (left === 0 && state.challenge) {
+      els.flipCounter.textContent = 'overtime \u2014 challenge plays out';
+    } else {
+      els.flipCounter.textContent = left + (left === 1 ? ' flip left' : ' flips left');
+    }
+    els.flipCounter.classList.toggle('low', left <= 20);
+  }
+
+  function flip(who) {
+    if (state.phase !== 'playing' || state.flightLock || state.sweeping) return;
+    if (limitReached() && !state.challenge) return;
+    var deck = deckOf(who);
+    if (deck.length === 0) { endGame(other(who)); return; }
+
+    var card = deck.pop();
+    state.flipsMade++;
+    updateFlipCounter();
+    var meta = { rot:rand(-14,14), dx:rand(-10,10), dy:rand(-6,6) };
+    state.flightLock = true;
+    renderDecks();
+
+    flyCard({
+      from: deckSpot(who),
+      card: card,
+      meta: meta,
+      reveal: true,
+      onLand: function () {
+        state.flightLock = false;
+        if (state.phase !== 'playing') return;
+        state.pile.push(card);
+        state.pileMeta.push(meta);
+        renderPile();
+        resolveFlip(who, card);
+      }
+    });
+  }
+
+  function resolveFlip(who, card) {
+    var isFace = CHANCES.hasOwnProperty(card.rank);
+
+    if (isFace) {
+      SFX.alert();
+      state.challenge = { owner: who, remaining: CHANCES[card.rank] };
+      state.turn = other(who);
+    } else if (state.challenge) {
+      state.challenge.remaining--;
+      if (state.challenge.remaining <= 0) {
+        challengeFailed();
+        return;
+      }
+    } else {
+      state.turn = other(who);
+    }
+
+    renderBanner();
+    renderTurn();
+    updateFlipCounter();
+    afterPileChanged();
+
+    if (limitReached() && !state.challenge) {
+      finalWhistle();
+      return;
+    }
+
+    if (state.turn === 'cpu') scheduleCpuFlip();
+  }
+
+  function finalWhistle() {
+    els.playerDeck.classList.remove('your-go');
+    els.tapHint.textContent = '';
+    setStatus('That\u2019s the last card \u2014 counting up\u2026');
+    later(function () {
+      if (state.phase !== 'playing') return;
+      endLimited();
+    }, 1300);
+  }
+
+  function endLimited() {
+    var p = state.playerDeck.length, c = state.cpuDeck.length;
+    if (p === c) { endGameDraw(p); return; }
+    var w = p > c ? 'player' : 'cpu';
+    endGame(w, Math.max(p, c) + '\u2013' + Math.min(p, c));
+  }
+
+  function challengeFailed() {
+    var winner = state.challenge.owner;
+    renderBanner();
+    els.playerDeck.classList.remove('your-go');
+    els.tapHint.textContent = '';
+    setStatus((winner === 'player' ? 'CPU is' : 'You are') + ' out of chances\u2026');
+
+    afterPileChanged();
+    later(function () {
+      if (state.phase !== 'playing') return;
+      bumpStat(winner === 'player' ? 'challengesWon' : 'challengesLost');
+      winPile(winner, winner === 'player'
+        ? 'Challenge won! Pile is yours.'
+        : 'CPU wins the challenge.');
+    }, 1300);
+  }
+
+  function winPile(who, msg) {
+    clearTimers();
+
+    // capture pile DOM for sweep before state changes
+    var pileEls = Array.prototype.slice.call(els.pile.children);
+
+    var deck = deckOf(who);
+    var cleaned = state.pile.map(function (c) {
+      return { rank:c.rank, suit:c.suit, color:c.color };
+    });
+    Array.prototype.unshift.apply(deck, cleaned);
+    if (who === 'player' && cleaned.length > stats.biggestPile) {
+      stats.biggestPile = cleaned.length;
+      saveStats();
+      renderStats();
+    }
+
+    state.pile = [];
+    state.pileMeta = [];
+    state.challenge = null;
+    state.turn = who;
+    state.sweeping = true;
+
+    renderBanner();
+    renderTurn();
+    setStatus(msg);
+    SFX.riffle();
+
+    var finish = function () {
+      state.sweeping = false;
+      renderDecks(who);
+      renderPile();
+      renderTurn();
+      if (checkGameOver()) return;
+      if (limitReached()) { endLimited(); return; }
+      if (state.turn === 'cpu') scheduleCpuFlip();
+    };
+
+    if (reducedMotion || pileEls.length === 0) {
+      finish();
+      return;
+    }
+
+    // sweep cards toward the winner's deck
+    var target = deckSpot(who).getBoundingClientRect();
+    var pileRect = els.pile.getBoundingClientRect();
+    var dx = (target.left + target.width/2) - (pileRect.left + pileRect.width/2);
+    var dy = (target.top + target.height/2) - (pileRect.top + pileRect.height/2);
+
+    pileEls.forEach(function (el, i) {
+      el.style.transition = 'transform .34s cubic-bezier(.4,.1,.6,1) ' + (i * 22) + 'ms, opacity .34s ' + (i * 22) + 'ms';
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(0deg) scale(.7)';
+      el.style.opacity = '0';
+    });
+    els.bottomCardTag.innerHTML = '';
+
+    setTimeout(finish, SWEEP_MS + pileEls.length * 22);
+  }
+
+  function checkGameOver() {
+    if (state.playerDeck.length === state.totalCards) { endGame('player'); return true; }
+    if (state.cpuDeck.length === state.totalCards) { endGame('cpu'); return true; }
+    return false;
+  }
+
+  function endGame(winner, countText) {
+    clearTimers();
+    state.phase = 'over';
+    renderTurn();
+    updateFlipCounter();
+    els.playerDeck.classList.remove('your-go');
+    els.tension.className = '';
+    var won = winner === 'player';
+    if (won) {
+      stats.gamesWon++;
+      stats.curStreak++;
+      if (stats.curStreak > stats.bestStreak) stats.bestStreak = stats.curStreak;
+    } else {
+      stats.gamesLost++;
+      stats.curStreak = 0;
+    }
+    saveStats();
+    renderStats();
+    if (menuSel.match === 'bo3') {
+      if (won) series.playerWins++; else series.cpuWins++;
+    }
+    flash(won ? 'YOU WIN!' : 'CPU WINS', won ? 'good' : 'bad');
+    if (won) { confettiBurst(); SFX.winGame(); } else { SFX.loseGame(); }
+    later(function () {
+      els.overlay.classList.remove('hidden');
+      updateOverlayStats();
+      var seriesLive = menuSel.match === 'bo3' &&
+                       series.playerWins < 2 && series.cpuWins < 2;
+      if (seriesLive) {
+        overlayMode = 'interstitial';
+        els.overlayTitle.textContent = 'Game ' + series.gameNum + ': ' +
+          (won ? 'you take it' : 'CPU takes it') +
+          (countText ? ', ' + countText : '') + '.';
+        els.seriesLine.innerHTML = 'Series \u2014 You <b>' + series.playerWins +
+          '</b> \u00b7 <b>' + series.cpuWins + '</b> CPU';
+        els.startBtn.textContent = 'Next Game';
+      } else {
+        overlayMode = 'menu';
+        if (menuSel.match === 'bo3') {
+          var pTookIt = series.playerWins >= 2;
+          els.overlayTitle.textContent = pTookIt
+            ? 'You take the series ' + series.playerWins + '\u2013' + series.cpuWins + '.'
+            : 'CPU takes the series ' + series.cpuWins + '\u2013' + series.playerWins + '.';
+        } else {
+          els.overlayTitle.textContent = countText
+            ? (won ? 'You win the count, ' : 'CPU wins the count, ') + countText + '.'
+            : (won ? 'You took the whole deck.' : 'CPU took the whole deck.');
+        }
+        els.seriesLine.innerHTML = '';
+        els.startBtn.textContent = 'Run It Back';
+      }
+      syncOverlayControls();
+    }, 1400);
+  }
+
+  function endGameDraw(each) {
+    clearTimers();
+    state.phase = 'over';
+    renderTurn();
+    updateFlipCounter();
+    els.playerDeck.classList.remove('your-go');
+    els.tension.className = '';
+    flash('DEAD HEAT', 'brass');
+    SFX.alert();
+    later(function () {
+      els.overlay.classList.remove('hidden');
+      updateOverlayStats();
+      if (menuSel.match === 'bo3' && series.playerWins < 2 && series.cpuWins < 2) {
+        overlayMode = 'interstitial';
+        els.overlayTitle.textContent =
+          'Game ' + series.gameNum + ': dead heat, ' + each + ' apiece.';
+        els.seriesLine.innerHTML = 'Series \u2014 You <b>' + series.playerWins +
+          '</b> \u00b7 <b>' + series.cpuWins + '</b> CPU';
+        els.startBtn.textContent = 'Next Game';
+      } else {
+        overlayMode = 'menu';
+        els.overlayTitle.textContent =
+          'Dead heat \u2014 ' + each + ' cards apiece. Nobody takes it.';
+        els.seriesLine.innerHTML = '';
+        els.startBtn.textContent = 'Run It Back';
+      }
+      syncOverlayControls();
+    }, 1400);
+  }
+
+  // ---------- slapping ----------
+
+  function afterPileChanged() {
+    if (cpuSlapTimer) { clearTimeout(cpuSlapTimer); cpuSlapTimer = null; }
+
+    var d = diff();
+    var combo = pileIsSlappable();
+    if (combo) {
+      comboSince = performance.now();
+      if (settings.assists.hints) setStatus(combo + ' on the pile!');
+      if (Math.random() > d.miss) {
+        cpuSlapTimer = later(function () {
+          cpuSlapTimer = null;
+          attemptSlap('cpu');
+        }, rand(d.slap[0], d.slap[1]));
+      }
+    } else {
+      comboSince = null;
+      if (!state.challenge) setStatus('');
+      if (state.pile.length > 1 && Math.random() < d.falseSlap) {
+        cpuSlapTimer = later(function () {
+          cpuSlapTimer = null;
+          attemptSlap('cpu');
+        }, rand(500, 1100));
+      }
+    }
+    renderBottomTag();
+  }
+
+  function attemptSlap(who, tapX, tapY) {
+    if (state.phase !== 'playing' || state.sweeping) return;
+    if (state.pile.length === 0 && !state.flightLock) return;
+    if (who === 'player' && state.playerStunned) return;
+
+    if (who === 'player') {
+      var pc = pileCenter();
+      shockwaveAt(tapX || pc.x, tapY || pc.y);
+    }
+    if (state.pile.length === 0) return;
+
+    var combo = pileIsSlappable();
+    if (combo) {
+      shakeTable();
+      SFX.slam();
+      if (who === 'player') {
+        var rt = comboSince !== null ? Math.round(performance.now() - comboSince) : null;
+        bumpStat('slapsWon');
+        if (rt !== null && (stats.bestReaction === null || rt < stats.bestReaction)) {
+          stats.bestReaction = rt;
+          saveStats();
+        }
+        flash('SLAP! ' + combo.toUpperCase() + '!', 'good');
+        winPile('player', 'You slapped the ' + combo.toLowerCase() +
+          (rt !== null ? ' in ' + rt + 'ms' : '') + ' \u2014 pile is yours.');
+      } else {
+        bumpStat('slapsLost');
+        var pc2 = pileCenter();
+        shockwaveAt(pc2.x, pc2.y);
+        flash('CPU SLAPPED FIRST', 'bad');
+        winPile('cpu', 'CPU beat you to the ' + combo.toLowerCase() + '.');
+      }
+    } else {
+      falseSlap(who);
+    }
+  }
+
+  function falseSlap(who) {
+    var deck = deckOf(who);
+    if (who === 'player') {
+      if (deck.length > 0) {
+        var burned = deck.pop();
+        burned.faceDown = true;
+        renderDecks();
+        shakeTable();
+        SFX.buzz();
+        bumpStat('badSlaps');
+        flash('FALSE SLAP \u2014 BURN ONE', 'bad');
+        flyCard({
+          from: deckSpot('player'),
+          card: burned,
+          meta: { rot:rand(-14,14), dx:rand(-10,10), dy:rand(-6,6) },
+          reveal: false,
+          onLand: function () {
+            state.pile.unshift(burned);
+            state.pileMeta.unshift({ rot:rand(-14,14), dx:rand(-10,10), dy:rand(-6,6) });
+            renderPile();
+            afterPileChanged();
+          }
+        });
+        setStatus('You burned a card to the bottom of the pile.');
+      } else {
+        state.playerStunned = true;
+        SFX.buzz();
+        bumpStat('badSlaps');
+        flash('TOO SLOW HANDS', 'bad');
+        later(function () { state.playerStunned = false; }, 1500);
+      }
+    } else {
+      if (deck.length > 0) {
+        var b = deck.pop();
+        b.faceDown = true;
+        renderDecks();
+        SFX.buzz();
+        flash('CPU FALSE SLAP', 'good');
+        flyCard({
+          from: deckSpot('cpu'),
+          card: b,
+          meta: { rot:rand(-14,14), dx:rand(-10,10), dy:rand(-6,6) },
+          reveal: false,
+          onLand: function () {
+            state.pile.unshift(b);
+            state.pileMeta.unshift({ rot:rand(-14,14), dx:rand(-10,10), dy:rand(-6,6) });
+            renderPile();
+            afterPileChanged();
+          }
+        });
+        setStatus('CPU burned a card. Free real estate.');
+      }
+    }
+  }
+
+  // ---------- CPU flipping ----------
+
+  function scheduleCpuFlip() {
+    var d = diff();
+    later(function () {
+      if (state.phase !== 'playing' || state.turn !== 'cpu') return;
+      flip('cpu');
+    }, rand(d.flip[0], d.flip[1]));
+  }
+
+  // ---------- settings UI ----------
+
+  function buildSettingsUI() {
+    els.diffSeg.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        settings.difficulty = b.getAttribute('data-diff');
+        SFX.tick();
+        syncSettingsUI();
+      });
+    });
+
+    function makeToggle(def, group) {
+      var btn = document.createElement('button');
+      btn.className = 'toggle';
+      btn.setAttribute('data-key', def.key);
+      btn.setAttribute('data-group', group);
+      btn.innerHTML =
+        '<span><span class="t-name">' + def.name + '</span>' +
+        '<span class="t-desc">' + def.desc + '</span></span>' +
+        '<span class="pill"></span>';
+      btn.addEventListener('click', function () {
+        var bag = group === 'rules' ? settings.rules : settings.assists;
+        bag[def.key] = !bag[def.key];
+        SFX.tick();
+        syncSettingsUI();
+        if (state.phase === 'playing') afterPileChanged();
+      });
+      return btn;
+    }
+
+    RULE_DEFS.forEach(function (def) {
+      els.ruleToggles.appendChild(makeToggle(def, 'rules'));
+    });
+    ASSIST_DEFS.forEach(function (def) {
+      els.assistToggles.appendChild(makeToggle(def, 'assists'));
+    });
+
+    syncSettingsUI();
+  }
+
+  function syncSettingsUI() {
+    els.diffSeg.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-diff') === settings.difficulty);
+    });
+    els.diffDesc.textContent = diff().desc;
+
+    document.querySelectorAll('.toggle').forEach(function (t) {
+      var group = t.getAttribute('data-group');
+      var bag = group === 'rules' ? settings.rules : settings.assists;
+      t.classList.toggle('on', !!bag[t.getAttribute('data-key')]);
+    });
+
+    renderBottomTag();
+  }
+
+  // ---------- input ----------
+
+  els.playerDeck.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (state.phase !== 'playing') return;
+    if (state.turn !== 'player') { setStatus('Not your flip.'); return; }
+    flip('player');
+  });
+
+  els.pile.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    attemptSlap('player', e.clientX, e.clientY);
+  });
+
+  function syncOverlayControls() {
+    els.menuControls.classList.toggle('hidden-ctl', overlayMode !== 'menu');
+    els.modeSeg.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mode') === menuSel.mode);
+    });
+    els.matchSeg.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-match') === menuSel.match);
+    });
+  }
+
+  els.modeSeg.querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      menuSel.mode = b.getAttribute('data-mode');
+      SFX.tick();
+      syncOverlayControls();
+    });
+  });
+  els.matchSeg.querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      menuSel.match = b.getAttribute('data-match');
+      SFX.tick();
+      syncOverlayControls();
+    });
+  });
+
+  els.startBtn.addEventListener('click', function () {
+    if (overlayMode === 'menu') {
+      series.playerWins = 0;
+      series.cpuWins = 0;
+      series.gameNum = 1;
+    } else {
+      series.gameNum++;
+    }
+    startGame();
+  });
+
+  els.gearBtn.addEventListener('click', function () {
+    els.settings.classList.remove('hidden');
+  });
+  els.closeSettings.addEventListener('click', function () {
+    els.settings.classList.add('hidden');
+  });
+  els.settings.addEventListener('pointerdown', function (e) {
+    if (e.target === els.settings) els.settings.classList.add('hidden');
+  });
+
+  var resetArmed = false;
+  els.resetStats.addEventListener('click', function () {
+    SFX.tick();
+    if (!resetArmed) {
+      resetArmed = true;
+      els.resetStats.textContent = 'Tap again to wipe everything';
+      els.resetStats.classList.add('arm');
+      setTimeout(function () {
+        resetArmed = false;
+        els.resetStats.textContent = 'Reset Stats';
+        els.resetStats.classList.remove('arm');
+      }, 2500);
+    } else {
+      resetArmed = false;
+      stats = Object.assign({}, DEFAULT_STATS);
+      saveStats();
+      renderStats();
+      updateOverlayStats();
+      els.resetStats.textContent = 'Reset Stats';
+      els.resetStats.classList.remove('arm');
+    }
+  });
+
+  buildSettingsUI();
+  renderStats();
+  updateOverlayStats();
+  syncOverlayControls();
+})();
+</script>
+</body>
+</html>
